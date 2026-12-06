@@ -1,0 +1,11 @@
+import React,{useEffect,useState} from 'react';
+import {supabase,loadWorkspace} from './cloud.js';
+export default function Auth({App}){
+ const [session,setSession]=useState(undefined),[workspace,setWorkspace]=useState(null),[error,setError]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
+ useEffect(()=>{if(!supabase)return;let active=true;supabase.auth.getSession().then(({data,error})=>{if(active){setSession(data?.session||null);if(error)setError(error.message);}});const {data:{subscription}}=supabase.auth.onAuthStateChange((_,s)=>{if(active)setSession(s);});return()=>{active=false;subscription.unsubscribe();};},[]);
+ const uid=session?.user?.id;
+ useEffect(()=>{setWorkspace(null);if(!uid)return;let active=true;setError('');loadWorkspace(uid).then(data=>{if(active)setWorkspace({...data,uid});}).catch(e=>{if(active)setError(e.message||'Falha ao carregar dados.');});return()=>{active=false;};},[uid,retry]);
+ async function login(e){e.preventDefault();setBusy(true);setError('');try{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;setPassword('');}catch(e){setError(e.message);}finally{setBusy(false);}}
+ if(uid&&workspace?.uid===uid)return <App key={uid} userId={uid} initial={workspace}/>;
+ return <div className="auth-shell"><section className="panel auth-card"><div className="logo"><span>LS</span><div>Social Studio<small>ESTÚDIO PRIVADO</small></div></div>{!supabase?<><h2>Configure o Supabase</h2><p>Informe VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.</p></>:session===undefined?<p>Verificando sessão…</p>:uid?<><h2>Carregando seu estúdio</h2>{error&&<><p role="alert">{error}</p><button onClick={()=>setRetry(x=>x+1)}>Tentar novamente</button><button onClick={()=>supabase.auth.signOut()}>Sair</button></>}</>:<form onSubmit={login}><h2>Entre na sua conta</h2><label>E-mail<input type="email" value={email} required onChange={e=>setEmail(e.target.value)}/></label><label>Senha<input type="password" value={password} required onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Entrando…':'Entrar'}</button></form>}</section></div>;
+}

@@ -1,0 +1,20 @@
+import {createClient} from '@supabase/supabase-js';
+const url=import.meta.env.VITE_SUPABASE_URL;
+const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const supabase=url&&key?createClient(url,key):null;
+export async function loadWorkspace(uid){
+ const [b,c]=await Promise.all([supabase.from('brands').select('*').eq('user_id',uid).maybeSingle(),supabase.from('contents').select('*').eq('user_id',uid).order('created_at',{ascending:false})]);
+ if(b.error||c.error)throw b.error||c.error;
+ return {brand:b.data?{name:b.data.name,background:b.data.background,foreground:b.data.foreground,accent:b.data.accent,logo:b.data.logo||''}:null,drafts:c.data.map(r=>({id:r.id,type:r.type,name:r.name,template:r.template,slides:r.slides,caption:r.caption||'',prompt:r.prompt||'',date:r.planned_date||'',time:r.planned_time?.slice(0,5)||'09:00',status:r.status}))};
+}
+export async function saveWorkspace(uid,brand,drafts,known){
+ const b=await supabase.from('brands').upsert({user_id:uid,...brand},{onConflict:'user_id'});if(b.error)throw b.error;
+ const rows=drafts.map(d=>({id:d.id,user_id:uid,type:d.type,name:d.name,template:d.template,slides:d.slides,caption:d.caption,prompt:d.prompt||null,planned_date:d.date||null,planned_time:d.time||null,status:d.status}));
+ if(rows.length){const r=await supabase.from('contents').upsert(rows,{onConflict:'id'});if(r.error)throw r.error;}
+ const removed=known.filter(id=>!drafts.some(d=>d.id===id));if(removed.length){const r=await supabase.from('contents').delete().eq('user_id',uid).in('id',removed);if(r.error)throw r.error;}
+}
+export async function generateContent(body){
+ const {data,error}=await supabase.functions.invoke('gerar-conteudo',{body});
+ if(error){let message=error.message;try{const d=await error.context.json();message=d.error||d.message||message;}catch{}throw new Error(message);}
+ if(!data||typeof data.name!=='string'||!Array.isArray(data.slides)||!data.slides.length)throw new Error('Resposta inválida da IA.');return data;
+}
