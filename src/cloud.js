@@ -21,6 +21,7 @@ export async function generateContent(body){
 
 export async function generateImage(body){
  const {data,error}=await supabase.functions.invoke('gerar-imagem',{body});
- if(error){let msg=error.message;try{const d=await error.context.json();msg=d.error||msg;}catch{}throw new Error(msg);}
- if(typeof data?.image!=='string'||!data.image.startsWith('data:image/jpeg;base64,'))throw new Error('Resposta de imagem inválida.');return data.image;
+ if(error){let msg=error.message;const status=error.context?.status;try{const d=await error.context.json();msg=d.error||msg;}catch{}throw new Error((status?`HTTP ${status}: `:'')+msg);}
+ if(typeof data?.image!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(data.image))throw new Error('Resposta de imagem inválida.');
+ if(body.mode==='finished'&&data.mode!=='finished')throw new Error('A função gerar-imagem ainda não foi atualizada para a versão 0.5.');return data.image;
 }
