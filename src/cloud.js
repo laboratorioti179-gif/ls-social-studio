@@ -25,3 +25,11 @@ export async function generateImage(body){
  if(typeof data?.image!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(data.image))throw new Error('Resposta de imagem inválida.');
  if(body.mode==='finished'&&data.mode!=='finished')throw new Error('A função gerar-imagem ainda não foi atualizada para a versão 0.5.');return data.image;
 }
+
+// Separate review request: generation and inspection have independent timeouts.
+export async function reviewImage(body){
+ const {data,error}=await supabase.functions.invoke('gerar-imagem',{body:{...body,mode:'review'}});
+ if(error){let msg=error.message;try{const d=await error.context.json();msg=d.error||msg;}catch{}throw new Error('Revisão visual: '+msg);}
+ if(data?.mode!=='review'||typeof data.approved!=='boolean'||!Array.isArray(data.issues)||data.issues.some(x=>typeof x!=='string'))throw new Error('Atualize gerar-imagem para a versão 0.5.3. Resposta da revisão inválida.');
+ return {approved:data.approved&&data.issues.length===0,issues:data.issues};
+}
