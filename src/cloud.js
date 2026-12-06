@@ -18,3 +18,9 @@ export async function generateContent(body){
  if(error){let message=error.message;try{const d=await error.context.json();message=d.error||d.message||message;}catch{}throw new Error(message);}
  if(!data||typeof data.name!=='string'||!Array.isArray(data.slides)||!data.slides.length)throw new Error('Resposta inválida da IA.');return data;
 }
+
+export async function generateImage(body){
+ const {data,error}=await supabase.functions.invoke('gerar-imagem',{body});
+ if(error){let msg=error.message;try{const d=await error.context.json();msg=d.error||msg;}catch{}throw new Error(msg);}
+ if(typeof data?.image!=='string'||!data.image.startsWith('data:image/jpeg;base64,'))throw new Error('Resposta de imagem inválida.');return data.image;
+}
